@@ -1,10 +1,10 @@
 # 🔮 算卦先生 · astrbot_plugin_divination
 
 [![AstrBot](https://img.shields.io/badge/AstrBot-Plugin-blue)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/version-v1.0.0-green)](#)
+[![Version](https://img.shields.io/badge/version-v1.2.0-green)](#)
 [![License](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
-> 基于**梅花易数**与**周易六十四卦**的 AstrBot 算卦插件。时间起卦，自动解读，可选 LLM 智能分析。
+> 基于**梅花易数**与**周易六十四卦**的 AstrBot 算卦插件。时间起卦，LLM 智能意图分类，自动解读，可选 LLM 智能分析。
 
 ---
 
@@ -55,7 +55,8 @@
 | 🔮 时间起卦 | 梅花易数算法，根据公历年月日时辰自动起卦 |
 | 📜 64 卦全量数据 | 卦辞、象辞、六爻爻辞、白话翻译全覆盖 |
 | 🔀 本卦+变卦 | 计算动爻位置，推导变卦，展示全部变化过程 |
-| 🤖 LLM 智能解读 | 调用 AstrBot 配置的大模型，贴合问题给出白话分析（可关闭） |
+| 🤖 LLM 智能分类 | 调用大模型识别问题意图，精准归类到五大类别 |
+| 🧠 LLM 智能解读 | 调用 AstrBot 配置的大模型，贴合问题给出白话分析（可关闭） |
 | 📊 五大分类 | 事业/感情/财运/健康/出行 自动归类+定向指引 |
 | 🎛️ 7 项可配置 | 在 AstrBot WebUI 面板可视化调节所有参数 |
 
