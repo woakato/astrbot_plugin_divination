@@ -12,8 +12,8 @@ from .core.interpreter import Interpreter
 @register(
     "astrbot_plugin_divination",
     "二娃",
-    "基于梅花易数与周易六十四卦的算卦插件",
-    "v1.0.0",
+    "基于梅花易数与周易六十四卦的算卦插件，支持 LLM 智能意图分类与解卦",
+    "v1.2.0",
     "local-workspace",
 )
 class DivinationPlugin(Star):
@@ -59,7 +59,13 @@ class DivinationPlugin(Star):
 
         # 起卦
         gua_result = time_divination()
-        category = self.interpreter.classify_question(text)
+
+        # LLM 意图分类（失败时自动兜底关键词匹配）
+        category = await self.interpreter.llm_classify(
+            self.context,
+            event,
+            text,
+        )
 
         # 生成基础报告
         report = self.interpreter.build_text_report(
@@ -111,7 +117,7 @@ class DivinationPlugin(Star):
         text = """# 🔮 算卦先生 使用说明
 
 **主指令**
-- `/算卦 <你的问题>`  时间起卦，解读你的疑问
+- `/算卦 <你的问题>`  时间起卦，LLM 智能分类 + 解读你的疑问
 - `/卦象 <卦名>`     查询某卦详细资料
 - `/算卦帮助`         显示本帮助
 
@@ -123,7 +129,7 @@ class DivinationPlugin(Star):
 **说明**
 - 采用梅花易数·时间起卦法
 - 64 卦数据完整，含卦辞、爻辞、白话翻译
-- 启用 LLM 后会给出贴合问题的智能解读
+- LLM 智能识别问题类别，给出贴合的解读
 - 仅供娱乐参考"""
         yield event.plain_result(text)
 

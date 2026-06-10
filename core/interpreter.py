@@ -7,18 +7,21 @@ from pathlib import Path
 from typing import Optional
 
 
-# 问题分类关键词词典
+# 问题分类候选类别
+VALID_CATEGORIES = ["事业", "感情", "财运", "健康", "出行", "综合"]
+
+# 保留关键词词典作为 LLM 分类失败时的兜底
 CATEGORY_KEYWORDS = {
-    "事业": ["工作", "事业", "升职", "晋升", "跳槽", "面试", "项目", "学业", "考试", "考研", "高考"],
-    "感情": ["感情", "恋爱", "对象", "暗恋", "表白", "分手", "复合", "婚姻", "结婚", "异性"],
-    "财运": ["财运", "投资", "股票", "理财", "生意", "赚钱", "破财", "彩票", "买房"],
-    "健康": ["健康", "身体", "疾病", "手术", "康复", "病情"],
-    "出行": ["出行", "旅行", "搬家", "出差", "回家", "远行"],
+    "事业": ["工作", "事业", "升职", "晋升", "跳槽", "面试", "项目", "学业", "考试", "考研", "高考", "offer", "离职", "转行", "创业", "公务员", "考公", "实习", "求职", "换工作"],
+    "感情": ["感情", "恋爱", "对象", "暗恋", "表白", "分手", "复合", "婚姻", "结婚", "异性", "爱情", "姻缘", "桃花", "相亲", "脱单", "前任", "老公", "老婆", "另一半", "缘分"],
+    "财运": ["财运", "投资", "股票", "理财", "生意", "赚钱", "破财", "彩票", "买房", "基金", "工资", "涨薪", "副业", "贷款", "借钱", "存款"],
+    "健康": ["健康", "身体", "疾病", "手术", "康复", "病情", "生病", "体检", "失眠", "减肥", "养生", "怀孕"],
+    "出行": ["出行", "旅行", "搬家", "出差", "回家", "远行", "出国", "旅游", "自驾", "签证", "移民"],
 }
 
 
 def classify_question(q: str) -> str:
-    """根据关键词将问题分类到五大类别之一，无匹配则返回'综合'"""
+    """关键词兜底分类，无匹配则返回'综合'（作为 LLM 分类失败时的 fallback）"""
     for cat, kws in CATEGORY_KEYWORDS.items():
         if any(kw in q for kw in kws):
             return cat
@@ -30,6 +33,65 @@ class Interpreter:
 
     def __init__(self, gua_data: dict):
         self.gua_data = gua_data
+
+    async def llm_classify(
+        self,
+        context,
+        event,
+        question: str,
+        temperature: float = 0.0,
+        max_tokens: int = 20,
+    ) -> str:
+        """
+        调用 LLM 对用户问题进行意图分类。
+
+        返回值：'事业' | '感情' | '财运' | '健康' | '出行' | '综合'
+        如果 LLM 调用失败或返回不可识别的结果，回退到关键词兜底分类。
+        """
+        categories_str = "、".join(VALID_CATEGORIES)
+        prompt = (
+            f"你是一个算卦分类助手。请根据用户的问题，判断它最属于以下哪个类别：\n"
+            f"{categories_str}\n\n"
+            f"用户问题：{question}\n\n"
+            f"请只回答一个类别名称，不要输出任何其他内容。"
+        )
+
+        try:
+            # 尝试新 API (v4.5.7+)
+            try:
+                umo = event.unified_msg_origin if event else None
+                provider_id = await context.get_current_chat_provider_id(umo=umo) if umo else None
+                if provider_id:
+                    kwargs = {"chat_provider_id": provider_id, "prompt": prompt}
+                    if temperature is not None:
+                        kwargs["temperature"] = temperature
+                    if max_tokens:
+                        kwargs["max_tokens"] = max_tokens
+                    llm_resp = await context.llm_generate(**kwargs)
+                    text = (llm_resp.completion_text or "").strip()
+                    for cat in VALID_CATEGORIES:
+                        if cat in text:
+                            return cat
+            except Exception:
+                pass
+
+            # 回退旧 API
+            provider = context.get_using_provider()
+            if provider is not None:
+                response = await provider.text_chat(
+                    prompt=prompt,
+                    session_id=None,
+                    contexts=[],
+                )
+                text = (response.completion_text or "").strip()
+                for cat in VALID_CATEGORIES:
+                    if cat in text:
+                        return cat
+        except Exception:
+            pass
+
+        # 最终兜底：关键词匹配
+        return classify_question(question)
 
     def get_gua(self, gua_id: int) -> dict:
         """根据卦号获取卦数据"""
