@@ -1,0 +1,48 @@
+{
+  "enable_llm_interpret": {
+    "description": "启用 LLM 智能解卦",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后会调用 AstrBot 当前使用的大模型，结合用户问题给出贴合的白话解读；关闭时仅输出传统卦辞与白话翻译"
+  },
+  "show_disclaimer": {
+    "description": "显示娱乐免责声明",
+    "type": "bool",
+    "default": true,
+    "hint": "建议保持开启，在卦象输出末尾附加一句娱乐参考提示"
+  },
+  "llm_temperature": {
+    "description": "LLM 解读创造性程度",
+    "type": "float",
+    "default": 0.7,
+    "hint": "范围 0.0-1.5，数值越大越发散；推荐 0.7 左右最自然"
+  },
+  "llm_max_tokens": {
+    "description": "LLM 解读最大长度",
+    "type": "int",
+    "default": 400,
+    "min": 100,
+    "max": 2000,
+    "hint": "控制 LLM 返回字数上限，避免过长"
+  },
+  "max_question_length": {
+    "description": "用户问题最大字符数",
+    "type": "int",
+    "default": 50,
+    "min": 10,
+    "max": 200,
+    "hint": "超过会截断；问题应简短聚焦，如『我能升职吗』『近期感情如何』"
+  },
+  "show_full_lines": {
+    "description": "展示完整六爻爻辞",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后输出本卦完整六爻，关闭仅展示动爻；信息量与可读性的取舍"
+  },
+  "show_changing_gua_detail": {
+    "description": "展示变卦详细卦辞",
+    "type": "bool",
+    "default": true,
+    "hint": "关闭则仅显示变卦卦名，开启会附带变卦卦辞与白话"
+  }
+}

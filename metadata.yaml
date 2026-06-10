@@ -1,0 +1,6 @@
+name: astrbot_plugin_divination
+display_name: 算卦先生
+desc: 基于梅花易数与周易六十四卦的算卦插件，支持时间起卦、本卦变卦、动爻解读，并可调用 LLM 给出贴合问题的白话智能解卦。
+version: v1.0.0
+author: 二娃
+repo: local-workspace
