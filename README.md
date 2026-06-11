@@ -1,4 +1,4 @@
-# 🔮 算卦先生 · astrbot_plugin_divination
+# 🔮 云岿山卜卦 · astrbot_plugin_divination
 
 [![AstrBot](https://img.shields.io/badge/AstrBot-Plugin-blue)](https://github.com/AstrBotDevs/AstrBot)
 [![Version](https://img.shields.io/badge/version-v1.2.0-green)](#)
@@ -13,7 +13,7 @@
 输入 `/算卦 我能升职吗`，输出如下 Markdown 报告：
 
 ```
-# 🔮 算卦先生
+# 🔮 云岿山卜卦
 
 **问题**：我能升职吗
 **类别**：事业
@@ -74,7 +74,7 @@
 
 ## 配置项
 
-在 AstrBot WebUI 管理面板 → 插件管理 → 算卦先生 中调节：
+在 AstrBot WebUI 管理面板 → 插件管理 → 云岿山卜卦 中调节：
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|

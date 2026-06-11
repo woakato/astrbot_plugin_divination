@@ -121,7 +121,7 @@ class Interpreter:
 
         # 基本信息
         lines = []
-        lines.append("# 🔮 算卦先生")
+        lines.append("# 🔮 云岿山卜卦")
         lines.append("")
         lines.append(f"**问题**：{question}")
         lines.append(f"**类别**：{category}")

@@ -11,7 +11,7 @@ from .core.interpreter import Interpreter
 
 @register(
     "astrbot_plugin_divination",
-    "二娃",
+    "缪缪的小水泡",
     "基于梅花易数与周易六十四卦的算卦插件，支持 LLM 智能意图分类与解卦",
     "v1.2.0",
     "local-workspace",
@@ -25,12 +25,12 @@ class DivinationPlugin(Star):
             with open(data_path, "r", encoding="utf-8") as f:
                 self.gua_data = json.load(f)
         except (FileNotFoundError, json.JSONDecodeError) as e:
-            logger.error("[算卦先生] 加载 gua64.json 失败: %s", str(e))
+            logger.error("[云岿山卜卦] 加载 gua64.json 失败: %s", str(e))
             self.gua_data = {}
         self.interpreter = Interpreter(self.gua_data)
 
     async def initialize(self):
-        logger.info("[算卦先生] 插件已加载，共载入 %d 卦", len(self.gua_data))
+        logger.info("[云岿山卜卦] 插件已加载，共载入 %d 卦", len(self.gua_data))
 
     def _extract_command_arg(self, event: AstrMessageEvent, command_name: str) -> str:
         """从消息中剥离指令前缀，提取参数"""
@@ -115,7 +115,7 @@ class DivinationPlugin(Star):
     @filter.command("算卦帮助")
     async def help_cmd(self, event: AstrMessageEvent):
         """显示帮助"""
-        text = """# 🔮 算卦先生 使用说明
+        text = """# 🔮 云岿山卜卦 使用说明
 
 **主指令**
 - `/算卦 <你的问题>`  时间起卦，LLM 智能分类 + 解读你的疑问
@@ -135,4 +135,4 @@ class DivinationPlugin(Star):
         yield event.plain_result(text)
 
     async def terminate(self):
-        logger.info("[算卦先生] 插件已卸载")
+        logger.info("[云岿山卜卦] 插件已卸载")
