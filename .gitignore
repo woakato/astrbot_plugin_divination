@@ -14,6 +14,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Temp
+# Temp / Dev artifacts
 __gua_part*.py
+generate_gua64.py
 test_divine.py
+test_result.txt
+项目核心声明.md

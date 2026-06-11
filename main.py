@@ -57,8 +57,9 @@ class DivinationPlugin(Star):
             yield event.plain_result("卦象数据未加载，请检查插件安装。")
             return
 
-        # 起卦
-        gua_result = time_divination()
+        # 起卦（传入问题文本和用户ID，同一时辰不同用户/不同问题得到不同卦象）
+        user_id = event.get_sender_id() or ""
+        gua_result = time_divination(question=text, user_id=user_id)
 
         # LLM 意图分类（失败时自动兜底关键词匹配）
         category = await self.interpreter.llm_classify(
