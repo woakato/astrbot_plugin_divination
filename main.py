@@ -14,7 +14,7 @@ from .core.interpreter import Interpreter
     "缪缪的小水泡",
     "基于梅花易数与周易六十四卦的算卦插件，支持 LLM 智能意图分类与解卦",
     "v1.2.0",
-    "local-workspace",
+    "https://github.com/woakato/astrbot_plugin_divination",
 )
 class DivinationPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
