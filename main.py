@@ -15,8 +15,8 @@ from .core.interpreter import Interpreter, METHOD_NAMES
 @register(
     "astrbot_plugin_divination",
     "缪缪的小水泡",
-    "基于梅花易数与周易六十四卦的算卦插件，支持 LLM 智能意图分类与解卦",
-    "v1.2.0",
+    "基于梅花易数与周易六十四卦的算卦插件，支持体用断卦、互卦、五行旺衰、多种起卦方式与 LLM 智能解读",
+    "v1.2.0.1",
     "https://github.com/woakato/astrbot_plugin_divination",
 )
 class DivinationPlugin(Star):
