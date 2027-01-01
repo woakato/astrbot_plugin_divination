@@ -76,7 +76,7 @@ class Interpreter:
                 pass
 
             # 回退旧 API
-            provider = context.get_using_provider()
+            provider = await context.get_using_provider_async()
             if provider is not None:
                 response = await provider.text_chat(
                     prompt=prompt,
@@ -289,7 +289,7 @@ class Interpreter:
                 pass
 
             # 回退旧 API
-            provider = context.get_using_provider()
+            provider = await context.get_using_provider_async()
             if provider is None:
                 return ""
             response = await provider.text_chat(
