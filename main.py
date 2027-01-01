@@ -1,4 +1,6 @@
+import hashlib
 import json
+from datetime import datetime
 from pathlib import Path
 
 from astrbot.api import AstrBotConfig, logger
@@ -6,7 +8,8 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
 from .core.hexagram import coin_divination, number_divination, time_divination
-from .core.interpreter import Interpreter
+from .core.history import History
+from .core.interpreter import Interpreter, METHOD_NAMES
 
 
 @register(
@@ -28,6 +31,7 @@ class DivinationPlugin(Star):
             logger.error("[云岿山卜卦] 加载 gua64.json 失败: %s", str(e))
             self.gua_data = {}
         self.interpreter = Interpreter(self.gua_data)
+        self.history = History()
 
     async def initialize(self):
         logger.info("[云岿山卜卦] 插件已加载，共载入 %d 卦", len(self.gua_data))
@@ -46,6 +50,33 @@ class DivinationPlugin(Star):
         if len(text) > max_len:
             text = text[:max_len]
         return text
+
+    def _record_history(self, event: AstrMessageEvent, gua_result: dict,
+                        question: str, category: str = "") -> None:
+        """写入卦历（失败不影响主流程）"""
+        if not self.config.get("enable_history", True):
+            return
+        try:
+            ben = self.interpreter.get_gua(gua_result["ben_gua_id"])
+            bian = self.interpreter.get_gua(gua_result["bian_gua_id"])
+            ty = self.interpreter.analyze_ti_yong(gua_result)
+            dong_yaos = gua_result.get("dong_yaos") or (
+                [gua_result["dong_yao"]] if gua_result.get("dong_yao") else []
+            )
+            self.history.add(
+                event.get_sender_id() or "",
+                {
+                    "ts": gua_result.get("timestamp", ""),
+                    "method": METHOD_NAMES.get(gua_result.get("method", "time"), ""),
+                    "question": question or "（未提问）",
+                    "ben": ben.get("name", ""),
+                    "bian": bian.get("name", ""),
+                    "dong": "、".join(str(y) for y in dong_yaos) if dong_yaos else "静卦",
+                    "level": ty.get("level", ""),
+                },
+            )
+        except Exception as e:
+            logger.warning("[云岿山卜卦] 写入卦历失败: %s", str(e))
 
     async def _render_report(self, event: AstrMessageEvent, gua_result: dict,
                              question: str) -> str:
@@ -108,6 +139,7 @@ class DivinationPlugin(Star):
         gua_result = time_divination(question=text, user_id=user_id)
 
         report = await self._render_report(event, gua_result, text)
+        self._record_history(event, gua_result, text)
         yield event.plain_result(report)
 
     @filter.command("数卦")
@@ -143,6 +175,7 @@ class DivinationPlugin(Star):
         gua_result = number_divination(n1, n2, n3, question=question, user_id=user_id)
 
         report = await self._render_report(event, gua_result, question or "（未提问，纯数起卦）")
+        self._record_history(event, gua_result, question)
         yield event.plain_result(report)
 
     @filter.command("铜钱卦")
@@ -159,7 +192,52 @@ class DivinationPlugin(Star):
         gua_result = coin_divination(question=text, user_id=user_id)
 
         report = await self._render_report(event, gua_result, text or "（未提问，纯摇卦）")
+        self._record_history(event, gua_result, text)
         yield event.plain_result(report)
+
+    @filter.command("今日卦")
+    async def daily_gua(self, event: AstrMessageEvent):
+        """每日一卦：同一用户当天结果固定"""
+        err = self._check_ready(event)
+        if err:
+            yield err
+            return
+
+        user_id = event.get_sender_id() or ""
+        today = datetime.now().strftime("%Y-%m-%d")
+        # 以「用户 + 日期」为种子，当天内结果稳定
+        seed = f"{user_id}:{today}".encode("utf-8")
+        offset = int(hashlib.md5(seed).hexdigest()[:4], 16)
+        now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+        gua_result = time_divination(
+            question=f"今日运势:{today}:{offset}", user_id=user_id, now=now
+        )
+        gua_result["timestamp"] = today
+        gua_result["shichen_name"] = ""
+
+        report = await self._render_report(event, gua_result, f"今日运势（{today}）")
+        yield event.plain_result(report)
+
+    @filter.command("卦历")
+    async def history_cmd(self, event: AstrMessageEvent):
+        """查看历史起卦记录"""
+        user_id = event.get_sender_id() or ""
+        records = self.history.recent(user_id, limit=8)
+        if not records:
+            yield event.plain_result("你还没有起过卦，试试 /算卦 今日诸事如何")
+            return
+
+        lines = ["# 📜 我的卦历", ""]
+        for i, r in enumerate(records, 1):
+            lines.append(
+                f"{i}. **{r.get('ts', '')}** · {r.get('method', '')}"
+                f"\n   问：{r.get('question', '')}"
+                f"\n   得：{r.get('ben', '')} → {r.get('bian', '')}"
+                f"（动爻 {r.get('dong', '')}）｜{r.get('level', '')}"
+            )
+        lines.append("")
+        lines.append("*仅保留最近 8 条记录*")
+        yield event.plain_result("\n".join(lines))
 
     @filter.command("卦象")
     async def query_gua(self, event: AstrMessageEvent):
@@ -185,9 +263,11 @@ class DivinationPlugin(Star):
 - `/算卦 <问题>`　　　时间起卦（梅花易数·时间起卦法 + 问念因子）
 - `/数卦 <数1> <数2> [数3] [问题]`　报数起卦，如 `/数卦 3 8 我能升职吗`
 - `/铜钱卦 <问题>`　　铜钱摇卦（三枚铜钱摇六次，可能出现多动爻或静卦）
+- `/今日卦`　　　　　每日一卦，当天结果固定
 
 **查询指令**
 - `/卦象 <卦名>`　　　查询某卦的完整卦辞、爻辞与分类指引
+- `/卦历`　　　　　　查看自己最近的起卦记录
 - `/算卦帮助`　　　　显示本帮助
 
 **解读内容**
@@ -200,6 +280,7 @@ class DivinationPlugin(Star):
 - `/算卦 我能升职吗`
 - `/数卦 7 12 5 这段感情会有结果吗`
 - `/铜钱卦 这次面试能过吗`
+- `/今日卦`
 - `/卦象 乾为天`
 
 本插件仅供娱乐参考，不构成任何现实决策依据。"""
