@@ -76,7 +76,7 @@ class Interpreter:
                 pass
 
             # 回退旧 API
-            provider = context.get_using_provider()
+            provider = await context.get_using_provider_async()
             if provider is not None:
                 response = await provider.text_chat(
                     prompt=prompt,
@@ -104,6 +104,7 @@ class Interpreter:
         category: str,
         show_full_lines: bool = False,
         show_changing_detail: bool = True,
+        show_mutual: bool = True,
     ) -> str:
         """
         构建基础 Markdown 文本报告。
@@ -114,9 +115,11 @@ class Interpreter:
             category: 问题分类
             show_full_lines: 是否展示完整六爻
             show_changing_detail: 是否展示变卦详细卦辞
+            show_mutual: 是否展示互卦（事情中段过程）
         """
         ben = self.get_gua(gua_result["ben_gua_id"])
         bian = self.get_gua(gua_result["bian_gua_id"])
+        mutual = self.get_gua(gua_result["mutual_gua_id"]) if show_mutual else {}
         dong_yao = gua_result["dong_yao"]
 
         # 基本信息
@@ -156,8 +159,16 @@ class Interpreter:
                 lines.append(f"**白话**：{line_info['plain']}")
                 lines.append("")
 
+        # 互卦（过程）
+        if mutual:
+            lines.append(f"## 互卦：{mutual.get('name', '')} {mutual.get('symbol', '')}（过程）")
+            lines.append(f"> {mutual.get('judgment', '')}")
+            lines.append("")
+            lines.append(f"**白话**：{mutual.get('judgment_plain', '')}")
+            lines.append("")
+
         # 变卦
-        lines.append(f"## 变卦：{bian.get('name', '')} {bian.get('symbol', '')}")
+        lines.append(f"## 变卦：{bian.get('name', '')} {bian.get('symbol', '')}（结局）")
         if show_changing_detail:
             lines.append(f"> {bian.get('judgment', '')}")
             lines.append("")
@@ -289,7 +300,7 @@ class Interpreter:
                 pass
 
             # 回退旧 API
-            provider = context.get_using_provider()
+            provider = await context.get_using_provider_async()
             if provider is None:
                 return ""
             response = await provider.text_chat(
