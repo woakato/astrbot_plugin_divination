@@ -1,27 +1,22 @@
 """
-梅花易数 · 时间起卦法（融合问题哈希）
+梅花易数 · 起卦算法
 
-算法说明：
-1. 获取当前时间的公历年、月、日、时辰序号
-2. 对用户问题文本做哈希，提取"问题因子"（0-255），无问题时取 0
-3. 上卦数 = (年 + 月 + 日 + 问题因子) % 8，若为 0 取 8
-4. 下卦数 = (年 + 月 + 日 + 时辰 + 问题因子) % 8，若为 0 取 8
-5. 动爻数 = (年 + 月 + 日 + 时辰 + 问题因子) % 6，若为 0 取 6
+支持三种起卦方式：
+1. 时间起卦（融合问题哈希）—— 传统梅花易数时间起卦的确定性化改良
+2. 数字起卦 —— 报两个/三个数字直接起卦
+3. 铜钱起卦 —— 模拟三枚铜钱摇六次，可能出现多动爻或静卦
 
-设计理念：
-  传统梅花易数仅依赖时间，同一时辰内所有问题得到相同卦象。
-  本算法在保留时间要素的基础上，融入问题文本的哈希值作为"问念"因子，
-  使不同的人在同一时辰问不同的事能得到不同的卦象，
-  同时同一人同一时辰问同一件事结果一致（保持"定数"感）。
+三种方式统一返回同一结构，并附带：
+  - 本卦 / 变卦 / 互卦
+  - 动爻（单动为 dong_yao，多动为 dong_yaos）
+  - 体卦 / 用卦 / 变卦用卦
 
 先天八卦数对应表：
   1=乾  2=兑  3=离  4=震  5=巽  6=坎  7=艮  8=坤
-
-卦号查询：通过 (上卦数, 下卦数) 元组查 GUA_LOOKUP 表得到 1-64 的卦号
-变卦：将动爻所在卦的对应位取反（阴阳互换），重新组合查表
 """
 
 import hashlib
+import random
 from datetime import datetime
 
 # 八卦：序号 -> 名称（先天八卦数）
@@ -86,6 +81,9 @@ SHICHEN_NAMES = [
     "午", "未", "申", "酉", "戌", "亥",
 ]
 
+# 爻位名称（从下到上）
+YAO_POS_NAMES = ["初", "二", "三", "四", "五", "上"]
+
 
 def _question_factor(question: str, user_id: str = "") -> int:
     """
@@ -103,77 +101,200 @@ def _question_factor(question: str, user_id: str = "") -> int:
     return digest[0]
 
 
+def lines_of(gua_id: int) -> list:
+    """由卦号还原六爻（1=阳 0=阴，从下到上）"""
+    pair = next((k for k, v in GUA_LOOKUP.items() if v == gua_id), None)
+    if not pair:
+        return [0, 0, 0, 0, 0, 0]
+    upper, lower = pair
+    return list(BAGUA_LINES[lower]) + list(BAGUA_LINES[upper])
+
+
+def gua_id_of(lines: list) -> int:
+    """由六爻还原卦号"""
+    lower = LINES_TO_BAGUA[tuple(lines[:3])]
+    upper = LINES_TO_BAGUA[tuple(lines[3:6])]
+    return GUA_LOOKUP[(upper, lower)]
+
+
+def mutual_gua(lines: list) -> int:
+    """
+    求互卦：取本卦二三四爻为下互，三四五爻为上互。
+    互卦主事情的中段过程与内里情由。
+    """
+    lower = [lines[1], lines[2], lines[3]]
+    upper = [lines[2], lines[3], lines[4]]
+    return GUA_LOOKUP[(LINES_TO_BAGUA[tuple(upper)], LINES_TO_BAGUA[tuple(lower)])]
+
+
+def _bagua_pair(gua_id: int):
+    """返回 (上卦名, 下卦名)"""
+    pair = next((k for k, v in GUA_LOOKUP.items() if v == gua_id), None)
+    if not pair:
+        return "", ""
+    return BAGUA_NAMES[pair[0]], BAGUA_NAMES[pair[1]]
+
+
+def _ti_yong(lines: list, dong_yaos: list, bian_lines: list) -> dict:
+    """
+    定体用：动爻所在之卦为用，另一卦为体。
+
+    单动爻为梅花易数通行取法；多动爻时「取动爻较多的一卦为用，平手取上卦」
+    以及六爻皆静时「以上卦为体、下卦为用」是本插件的简化约定，
+    并非古籍原文定法。
+    返回体卦、用卦、变卦中「用」位置的新卦。
+    """
+    upper_lines = lines[3:6]
+    lower_lines = lines[0:3]
+    bian_upper_lines = bian_lines[3:6]
+    bian_lower_lines = bian_lines[0:3]
+
+    if not dong_yaos:
+        # 六爻皆静：以上卦为体、下卦为用
+        use_upper = True
+    else:
+        low_cnt = sum(1 for y in dong_yaos if y <= 3)
+        up_cnt = sum(1 for y in dong_yaos if y >= 4)
+        use_upper = up_cnt >= low_cnt
+
+    if use_upper:
+        ti_lines, yong_lines = lower_lines, upper_lines
+        bian_yong_lines = bian_upper_lines
+    else:
+        ti_lines, yong_lines = upper_lines, lower_lines
+        bian_yong_lines = bian_lower_lines
+
+    return {
+        "ti_bagua": BAGUA_NAMES[LINES_TO_BAGUA[tuple(ti_lines)]],
+        "yong_bagua": BAGUA_NAMES[LINES_TO_BAGUA[tuple(yong_lines)]],
+        "bian_yong_bagua": BAGUA_NAMES[LINES_TO_BAGUA[tuple(bian_yong_lines)]],
+        "yong_pos": "upper" if use_upper else "lower",
+    }
+
+
+def _pack(method: str, lines: list, dong_yaos: list, now: datetime,
+          question: str = "", user_id: str = "") -> dict:
+    """统一打包起卦结果"""
+    dong_yaos = sorted(set(dong_yaos))
+    ben_id = gua_id_of(lines)
+
+    bian_lines = list(lines)
+    for y in dong_yaos:
+        bian_lines[y - 1] = 1 - bian_lines[y - 1]
+    bian_id = gua_id_of(bian_lines)
+
+    upper_name, lower_name = _bagua_pair(ben_id)
+    ty = _ti_yong(lines, dong_yaos, bian_lines)
+
+    return {
+        "method": method,
+        "ben_gua_id": ben_id,
+        "bian_gua_id": bian_id,
+        "mutual_gua_id": mutual_gua(lines),
+        "ben_lines": lines,
+        "bian_lines": bian_lines,
+        "dong_yao": dong_yaos[0] if dong_yaos else 0,
+        "dong_yaos": dong_yaos,
+        "upper_name": upper_name,
+        "lower_name": lower_name,
+        "ti_bagua": ty["ti_bagua"],
+        "yong_bagua": ty["yong_bagua"],
+        "bian_yong_bagua": ty["bian_yong_bagua"],
+        "yong_pos": ty["yong_pos"],
+        "shichen_name": SHICHEN_NAMES[HOUR_TO_SHICHEN[now.hour]],
+        "timestamp": now.strftime("%Y-%m-%d %H:%M"),
+        "month": now.month,
+        "question": question,
+        "user_id": user_id,
+    }
+
+
 def time_divination(question: str = "", user_id: str = "", now: datetime = None) -> dict:
     """
     梅花易数时间起卦（融合问题哈希与用户标识）。
 
     参数:
         question: 用户的问题文本，用于生成"问题因子"参与计算
-        user_id: 用户唯一标识，不同用户即问同一问题也会得到不同卦象
-        now: 指定时间，默认使用当前时间
-
-    返回字典包含：
-        ben_gua_id   : 本卦编号 (1-64)
-        bian_gua_id  : 变卦编号 (1-64)
-        dong_yao     : 动爻位置 (1-6，从下到上)
-        upper_name   : 上卦名称
-        lower_name   : 下卦名称
-        shichen_name : 时辰名称
-        timestamp    : 起卦时间字符串
+        user_id:  用户唯一标识，不同用户即问同一问题也会得到不同卦象
+        now:      指定时间，默认使用当前时间
     """
     if now is None:
         now = datetime.now()
 
-    year = now.year
-    month = now.month
-    day = now.day
+    year, month, day = now.year, now.month, now.day
     shichen = HOUR_TO_SHICHEN[now.hour]
-
-    # 问题因子：将用户ID + 问题文本哈希融入起卦
-    # 同一时辰内，不同用户或不同问题得到不同卦象
     q_factor = _question_factor(question, user_id)
 
-    # 计算上卦、下卦、动爻（在时间基础上叠加问题因子）
     upper = (year + month + day + q_factor) % 8 or 8
     lower = (year + month + day + shichen + q_factor) % 8 or 8
     dong_yao = (year + month + day + shichen + q_factor) % 6 or 6
 
-    # 本卦
-    ben_gua_id = GUA_LOOKUP[(upper, lower)]
+    lines = list(BAGUA_LINES[lower]) + list(BAGUA_LINES[upper])
+    return _pack("time", lines, [dong_yao], now, question, user_id)
 
-    # 计算变卦：动爻位（1-6，从下到上）
-    # 1-3 在下卦，4-6 在上卦
-    upper_lines = list(BAGUA_LINES[upper])
-    lower_lines = list(BAGUA_LINES[lower])
-    if dong_yao <= 3:
-        idx = dong_yao - 1
-        lower_lines[idx] = 1 - lower_lines[idx]
+
+def number_divination(n1: int, n2: int, n3: int = None,
+                      question: str = "", user_id: str = "", now: datetime = None) -> dict:
+    """
+    数字起卦（报数起卦）：
+      上卦 = 第一个数 % 8（0 取 8）
+      下卦 = 第二个数 % 8（0 取 8）
+      动爻 = 第三个数 % 6；未给第三个数则用 (两数之和 + 时辰) % 6
+    """
+    if now is None:
+        now = datetime.now()
+    shichen = HOUR_TO_SHICHEN[now.hour]
+
+    upper = n1 % 8 or 8
+    lower = n2 % 8 or 8
+    if n3 is not None:
+        dong_yao = n3 % 6 or 6
     else:
-        idx = dong_yao - 4
-        upper_lines[idx] = 1 - upper_lines[idx]
+        dong_yao = (n1 + n2 + shichen) % 6 or 6
 
-    bian_upper = LINES_TO_BAGUA[tuple(upper_lines)]
-    bian_lower = LINES_TO_BAGUA[tuple(lower_lines)]
-    bian_gua_id = GUA_LOOKUP[(bian_upper, bian_lower)]
+    lines = list(BAGUA_LINES[lower]) + list(BAGUA_LINES[upper])
+    return _pack("number", lines, [dong_yao], now, question, user_id)
 
-    return {
-        "ben_gua_id": ben_gua_id,
-        "bian_gua_id": bian_gua_id,
-        "dong_yao": dong_yao,
-        "upper_name": BAGUA_NAMES[upper],
-        "lower_name": BAGUA_NAMES[lower],
-        "shichen_name": SHICHEN_NAMES[shichen],
-        "timestamp": now.strftime("%Y-%m-%d %H:%M"),
-    }
+
+def coin_divination(question: str = "", user_id: str = "",
+                    now: datetime = None, rng: random.Random = None) -> dict:
+    """
+    铜钱起卦（金钱卦）：模拟三枚铜钱摇六次，自下而上成卦。
+
+    每次三枚铜钱：
+      三背为老阳（阳爻，动）
+      两背一字为少阴（阴爻，静）
+      一背两字为少阳（阳爻，静）
+      三字为老阴（阴爻，动）
+    """
+    if now is None:
+        now = datetime.now()
+    if rng is None:
+        rng = random.SystemRandom()
+
+    lines = []
+    dong_yaos = []
+    for i in range(6):
+        total = sum(rng.randint(0, 1) for _ in range(3))
+        if total == 3:      # 老阳
+            lines.append(1)
+            dong_yaos.append(i + 1)
+        elif total == 2:    # 少阴
+            lines.append(0)
+        elif total == 1:    # 少阳
+            lines.append(1)
+        else:               # 老阴
+            lines.append(0)
+            dong_yaos.append(i + 1)
+
+    return _pack("coin", lines, dong_yaos, now, question, user_id)
 
 
 # 独立运行测试
 if __name__ == "__main__":
-    result = time_divination()
-    print(f"起卦时间：{result['timestamp']}")
-    print(f"时辰：{result['shichen_name']}时")
-    print(f"上卦：{result['upper_name']}  下卦：{result['lower_name']}")
-    print(f"本卦编号：{result['ben_gua_id']}")
-    print(f"动爻：第 {result['dong_yao']} 爻")
-    print(f"变卦编号：{result['bian_gua_id']}")
-    print(f"\nGUA_LOOKUP 共 {len(GUA_LOOKUP)} 项")
+    r = time_divination(question="我能升职吗", user_id="10001")
+    print(f"起卦时间：{r['timestamp']}  时辰：{r['shichen_name']}时")
+    print(f"上卦：{r['upper_name']}  下卦：{r['lower_name']}")
+    print(f"本卦：{r['ben_gua_id']}  动爻：{r['dong_yaos']}  变卦：{r['bian_gua_id']}  互卦：{r['mutual_gua_id']}")
+    print(f"体：{r['ti_bagua']}  用：{r['yong_bagua']}  变用：{r['bian_yong_bagua']}")
+    print(f"GUA_LOOKUP 共 {len(GUA_LOOKUP)} 项")
