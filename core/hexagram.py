@@ -186,6 +186,14 @@ def time_divination(question: str = "", user_id: str = "", now: datetime = None)
     ben_lines = list(BAGUA_LINES[lower]) + list(BAGUA_LINES[upper])
     mutual_gua_id = mutual_gua(ben_lines)
 
+    # 体用：动爻所在之卦为「用」，另一卦为「体」
+    if dong_yao <= 3:
+        ti_bagua, yong_bagua = BAGUA_NAMES[upper], BAGUA_NAMES[lower]
+        bian_yong_bagua = BAGUA_NAMES[bian_lower]
+    else:
+        ti_bagua, yong_bagua = BAGUA_NAMES[lower], BAGUA_NAMES[upper]
+        bian_yong_bagua = BAGUA_NAMES[bian_upper]
+
     return {
         "ben_gua_id": ben_gua_id,
         "bian_gua_id": bian_gua_id,
@@ -193,6 +201,10 @@ def time_divination(question: str = "", user_id: str = "", now: datetime = None)
         "dong_yao": dong_yao,
         "upper_name": BAGUA_NAMES[upper],
         "lower_name": BAGUA_NAMES[lower],
+        "ti_bagua": ti_bagua,
+        "yong_bagua": yong_bagua,
+        "bian_yong_bagua": bian_yong_bagua,
+        "month": now.month,
         "shichen_name": SHICHEN_NAMES[shichen],
         "timestamp": now.strftime("%Y-%m-%d %H:%M"),
     }
