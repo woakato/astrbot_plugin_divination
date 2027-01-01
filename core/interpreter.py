@@ -7,6 +7,11 @@ from pathlib import Path
 from typing import Optional
 
 from .wuxing import analyze_ti_yong, format_ti_yong_section
+from .hexagram import lines_of
+
+# 爻画符号
+YANG_LINE = "━━━━━━"
+YIN_LINE = "━━　━━"
 
 
 # 问题分类候选类别
@@ -28,6 +33,33 @@ def classify_question(q: str) -> str:
         if any(kw in q for kw in kws):
             return cat
     return "综合"
+
+
+def yao_name(line_info: dict, idx: int) -> str:
+    """从爻辞文本取爻名（如 '初九' '六二'），取不到则按位置兜底"""
+    text = (line_info or {}).get("text", "")
+    for sep in ("：", ":"):
+        if sep in text:
+            return text.split(sep)[0].strip()
+    return f"{['初', '二', '三', '四', '五', '上'][idx]}"
+
+
+def build_gua_graph(lines: list, dong_yaos: list = None, ben_lines_info: list = None) -> str:
+    """
+    渲染六爻卦象图（自下而上，符合周易读卦习惯）。
+    阳爻 ━━━━━━，阴爻 ━━　━━，动爻后标 ◀ 动。
+    """
+    dong_yaos = set(dong_yaos or [])
+    out = []
+    for i in range(6):
+        mark = YANG_LINE if lines[i] else YIN_LINE
+        name = ""
+        if ben_lines_info and i < len(ben_lines_info):
+            name = yao_name(ben_lines_info[i], i)
+        prefix = f"- {name} " if name else "- "
+        suffix = "  ◀ 动" if (i + 1) in dong_yaos else ""
+        out.append(f"{prefix}{mark}{suffix}")
+    return "\n".join(out)
 
 
 class Interpreter:
@@ -120,6 +152,7 @@ class Interpreter:
         show_changing_detail: bool = True,
         show_mutual: bool = True,
         show_ti_yong: bool = True,
+        show_graph: bool = True,
     ) -> str:
         """
         构建基础 Markdown 文本报告。
@@ -132,6 +165,7 @@ class Interpreter:
             show_changing_detail: 是否展示变卦详细卦辞
             show_mutual: 是否展示互卦（事情中段过程）
             show_ti_yong: 是否展示体用断卦
+            show_graph: 是否展示六爻卦象图
         """
         ben = self.get_gua(gua_result["ben_gua_id"])
         bian = self.get_gua(gua_result["bian_gua_id"])
@@ -158,6 +192,11 @@ class Interpreter:
 
         # 六爻（完整或仅动爻）
         ben_lines = ben.get("lines", [])
+        if show_graph:
+            lines.append("### 卦象图")
+            lines.append(build_gua_graph(lines_of(gua_result["ben_gua_id"]), [dong_yao], ben_lines))
+            lines.append("")
+
         if show_full_lines and ben_lines:
             lines.append("### 六爻")
             for i, line_info in enumerate(ben_lines, 1):

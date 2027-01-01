@@ -17,6 +17,12 @@
     "default": true,
     "hint": "互卦取本卦二三四爻与三四五爻，用来看事情的中段过程与内情"
   },
+  "show_gua_graph": {
+    "description": "显示六爻卦象图",
+    "type": "bool",
+    "default": true,
+    "hint": "以文字画出六爻阴阳，动爻标注 ◀ 动，直观看出卦形"
+  },
   "show_disclaimer": {
     "description": "显示娱乐免责声明",
     "type": "bool",
