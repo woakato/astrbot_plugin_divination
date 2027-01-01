@@ -23,6 +23,12 @@
     "default": true,
     "hint": "以文字画出六爻阴阳，动爻标注 ◀ 动，直观看出卦形"
   },
+  "enable_history": {
+    "description": "记录卦历",
+    "type": "bool",
+    "default": true,
+    "hint": "在插件目录 core/data/history.json 保存每位用户最近 30 条起卦记录，可用 /卦历 回看；关闭后不落盘"
+  },
   "show_disclaimer": {
     "description": "显示娱乐免责声明",
     "type": "bool",
