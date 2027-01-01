@@ -75,6 +75,9 @@ class DivinationPlugin(Star):
             category,
             show_full_lines=self.config.get("show_full_lines", False),
             show_changing_detail=self.config.get("show_changing_gua_detail", True),
+            show_mutual=self.config.get("show_mutual_gua", True),
+            show_ti_yong=self.config.get("show_ti_yong", True),
+            show_graph=self.config.get("show_gua_graph", True),
         )
 
         # 调用 LLM（如启用）

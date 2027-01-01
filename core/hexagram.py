@@ -65,6 +65,32 @@ GUA_LOOKUP = {
     (5, 2): 61,  (4, 7): 62,  (6, 3): 63,  (3, 6): 64,
 }
 
+
+def lines_of(gua_id: int) -> list:
+    """由卦号还原六爻（1=阳 0=阴，从下到上）"""
+    pair = next((k for k, v in GUA_LOOKUP.items() if v == gua_id), None)
+    if not pair:
+        return [0] * 6
+    upper, lower = pair
+    return list(BAGUA_LINES[lower]) + list(BAGUA_LINES[upper])
+
+
+def gua_id_of(lines: list) -> int:
+    """由六爻还原卦号"""
+    lower = LINES_TO_BAGUA[tuple(lines[:3])]
+    upper = LINES_TO_BAGUA[tuple(lines[3:6])]
+    return GUA_LOOKUP[(upper, lower)]
+
+
+def mutual_gua(lines: list) -> int:
+    """
+    求互卦：取本卦二三四爻为下互，三四五爻为上互。
+    互卦主事情的中段过程与内里情由。
+    """
+    lower = [lines[1], lines[2], lines[3]]
+    upper = [lines[2], lines[3], lines[4]]
+    return GUA_LOOKUP[(LINES_TO_BAGUA[tuple(upper)], LINES_TO_BAGUA[tuple(lower)])]
+
 # 时辰映射：小时 -> 时辰序号（子时=1）
 HOUR_TO_SHICHEN = {
     23: 1, 0: 1,   # 子
@@ -156,12 +182,29 @@ def time_divination(question: str = "", user_id: str = "", now: datetime = None)
     bian_lower = LINES_TO_BAGUA[tuple(lower_lines)]
     bian_gua_id = GUA_LOOKUP[(bian_upper, bian_lower)]
 
+    # 互卦：二三四爻为下互，三四五爻为上互
+    ben_lines = list(BAGUA_LINES[lower]) + list(BAGUA_LINES[upper])
+    mutual_gua_id = mutual_gua(ben_lines)
+
+    # 体用：动爻所在之卦为「用」，另一卦为「体」
+    if dong_yao <= 3:
+        ti_bagua, yong_bagua = BAGUA_NAMES[upper], BAGUA_NAMES[lower]
+        bian_yong_bagua = BAGUA_NAMES[bian_lower]
+    else:
+        ti_bagua, yong_bagua = BAGUA_NAMES[lower], BAGUA_NAMES[upper]
+        bian_yong_bagua = BAGUA_NAMES[bian_upper]
+
     return {
         "ben_gua_id": ben_gua_id,
         "bian_gua_id": bian_gua_id,
+        "mutual_gua_id": mutual_gua_id,
         "dong_yao": dong_yao,
         "upper_name": BAGUA_NAMES[upper],
         "lower_name": BAGUA_NAMES[lower],
+        "ti_bagua": ti_bagua,
+        "yong_bagua": yong_bagua,
+        "bian_yong_bagua": bian_yong_bagua,
+        "month": now.month,
         "shichen_name": SHICHEN_NAMES[shichen],
         "timestamp": now.strftime("%Y-%m-%d %H:%M"),
     }
