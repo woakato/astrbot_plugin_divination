@@ -138,7 +138,10 @@ def _bagua_pair(gua_id: int):
 def _ti_yong(lines: list, dong_yaos: list, bian_lines: list) -> dict:
     """
     定体用：动爻所在之卦为用，另一卦为体。
-    多动爻时取动爻多的一卦为用，平手取上卦为用。
+
+    单动爻为梅花易数通行取法；多动爻时「取动爻较多的一卦为用，平手取上卦」
+    以及六爻皆静时「以上卦为体、下卦为用」是本插件的简化约定，
+    并非古籍原文定法。
     返回体卦、用卦、变卦中「用」位置的新卦。
     """
     upper_lines = lines[3:6]
