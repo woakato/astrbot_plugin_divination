@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from .wuxing import analyze_ti_yong, format_ti_yong_section
+
 
 # 问题分类候选类别
 VALID_CATEGORIES = ["事业", "感情", "财运", "健康", "出行", "综合"]
@@ -97,6 +99,18 @@ class Interpreter:
         """根据卦号获取卦数据"""
         return self.gua_data.get(str(gua_id), {})
 
+    def analyze_ti_yong(self, gua_result: dict) -> dict:
+        """对起卦结果做体用五行分析，返回 analyze_ti_yong 的结果"""
+        try:
+            return analyze_ti_yong(
+                gua_result.get("ti_bagua", ""),
+                gua_result.get("yong_bagua", ""),
+                gua_result.get("month", 1),
+                gua_result.get("bian_yong_bagua", ""),
+            )
+        except Exception:
+            return {}
+
     def build_text_report(
         self,
         gua_result: dict,
@@ -105,6 +119,7 @@ class Interpreter:
         show_full_lines: bool = False,
         show_changing_detail: bool = True,
         show_mutual: bool = True,
+        show_ti_yong: bool = True,
     ) -> str:
         """
         构建基础 Markdown 文本报告。
@@ -116,6 +131,7 @@ class Interpreter:
             show_full_lines: 是否展示完整六爻
             show_changing_detail: 是否展示变卦详细卦辞
             show_mutual: 是否展示互卦（事情中段过程）
+            show_ti_yong: 是否展示体用断卦
         """
         ben = self.get_gua(gua_result["ben_gua_id"])
         bian = self.get_gua(gua_result["bian_gua_id"])
@@ -174,6 +190,12 @@ class Interpreter:
             lines.append("")
             lines.append(f"**白话**：{bian.get('judgment_plain', '')}")
         lines.append("")
+
+        # 体用断卦
+        if show_ti_yong:
+            ty = self.analyze_ti_yong(gua_result)
+            if ty:
+                lines.append(format_ti_yong_section(ty))
 
         # 分类指引
         cat_label = category if category != "综合" else "综合"
@@ -262,6 +284,17 @@ class Interpreter:
         """
         try:
             gua_info = self._build_gua_info_dict(gua_result)
+            ty = self.analyze_ti_yong(gua_result)
+
+            ty_block = ""
+            if ty:
+                ty_block = (
+                    f"【体用】体卦{ty['ti']}（{ty['ti_wuxing']}，月令{ty['ti_state']}）"
+                    f" vs 用卦{ty['yong']}（{ty['yong_wuxing']}，月令{ty['yong_state']}）"
+                    f" → {ty['relation']}，吉凶倾向：{ty['level']}\n"
+                    f"【变卦用卦】{ty.get('bian_yong', '')}"
+                    f"（{ty.get('bian_relation', '')}）\n"
+                )
 
             prompt = f"""你是一位精通周易的解卦师。请用通俗白话为用户解读卦象。
 
@@ -278,11 +311,13 @@ class Interpreter:
 【变卦】{gua_info['bian_name']}
 卦辞：{gua_info['bian_judgment']}
 
+{ty_block}
 请按以下要求输出：
 1. 紧扣用户问题，给出贴合实际的分析（约 100-150 字）
-2. 结尾给出 1 句中肯的行动建议
-3. 避免迷信用语，以人生哲理风格为主
-4. 不要重复上面已有的卦辞原文
+2. 用体用生克与月令旺衰来说明「为什么」，但要用日常生活语言，不堆砌术语
+3. 结尾给出 1-2 句中肯的行动建议
+4. 避免迷信用语，以人生哲理风格为主；不做绝对化的命运断言
+5. 不要重复上面已有的卦辞原文
 """
             # 尝试新 API (v4.5.7+)
             try:
