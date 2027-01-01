@@ -5,6 +5,18 @@
     "default": true,
     "hint": "开启后会调用 AstrBot 当前使用的大模型，结合用户问题给出贴合的白话解读；关闭时仅输出传统卦辞与白话翻译"
   },
+  "show_ti_yong": {
+    "description": "显示体用断卦（五行生克与吉凶倾向）",
+    "type": "bool",
+    "default": true,
+    "hint": "梅花易数断卦核心：按动爻定体卦用卦，结合五行生克与月令旺衰给出吉凶倾向；关闭则只保留卦辞与白话"
+  },
+  "show_mutual_gua": {
+    "description": "显示互卦",
+    "type": "bool",
+    "default": true,
+    "hint": "互卦取本卦二三四爻与三四五爻，用来看事情的中段过程与内情"
+  },
   "show_disclaimer": {
     "description": "显示娱乐免责声明",
     "type": "bool",
